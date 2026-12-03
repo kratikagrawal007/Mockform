@@ -282,40 +282,47 @@ function MockupSection({ device }: { device: DeviceInstance }) {
     <PanelSection title="Mockup">
       <div className="space-y-1.5">
         {spec.colors.length > 1 && (
-          <div
-            role="radiogroup"
-            aria-label="Device colour"
-            className="mf-row flex h-11 items-center gap-2 rounded-[var(--radius-control)] pr-2 pl-3"
-          >
-            <span className="mf-caps mr-auto text-muted">Colour</span>
-            <span
-              className="mf-caps max-w-[84px] truncate text-faint"
-              aria-hidden
+          <div className="mf-row rounded-[var(--radius-control)] px-3 pt-2.5 pb-3">
+            {/* Label and the full finish name on one line, swatches below. */}
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="mf-caps text-muted">Colour</span>
+              <span className="truncate text-label font-medium text-ink">
+                {spec.colors.find((c) => c.id === device.colorId)?.name}
+              </span>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="Device colour"
+              className="mt-2.5 flex flex-wrap gap-1.5"
             >
-              {spec.colors.find((c) => c.id === device.colorId)?.name}
-            </span>
-            {spec.colors.map((c) => {
-              const selected = c.id === device.colorId;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={c.name}
-                  title={c.name}
-                  onClick={() => set({ colorId: c.id })}
-                  className={`size-[22px] rounded-full border border-black/20 ring-offset-2 ring-offset-panel-solid transition-shadow ${
-                    selected
-                      ? "ring-2 ring-accent"
-                      : "hover:ring-2 hover:ring-border-strong"
-                  }`}
-                  style={{
-                    background: `linear-gradient(160deg, ${c.edge}, ${c.body})`,
-                  }}
-                />
-              );
-            })}
+              {spec.colors.map((c) => {
+                const selected = c.id === device.colorId;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={c.name}
+                    title={c.name}
+                    onClick={() => set({ colorId: c.id })}
+                    className={`grid size-8 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors duration-150 ${
+                      selected
+                        ? "border-accent"
+                        : "border-transparent hover:border-border-strong"
+                    }`}
+                  >
+                    <span
+                      aria-hidden
+                      className="block size-6 rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.35),inset_0_0_0_1px_rgb(0_0_0/0.25)]"
+                      style={{
+                        background: `linear-gradient(160deg, ${c.edge}, ${c.body})`,
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
