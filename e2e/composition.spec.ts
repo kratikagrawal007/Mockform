@@ -124,7 +124,9 @@ test("the session survives a reload", async ({ page }) => {
     "true",
   );
 
-  await expect(page.getByRole("combobox")).toHaveValue("tablet-11");
+  await expect(
+    page.getByRole("button", { name: "Tablet 11″", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("keep-me.png")).toBeVisible();
   await expect(page.getByRole("radio", { name: "Solid" })).toHaveAttribute(
     "aria-checked",
@@ -156,7 +158,6 @@ test("a custom frame is detected and added to Your frames", async ({
   await expect(
     page.getByRole("button", { name: "my-phone", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("combobox")).toHaveValue(/^frame-/);
 });
 
 test("social and showcase presets", async ({ page }) => {

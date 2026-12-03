@@ -1,19 +1,11 @@
 "use client";
 
-import {
-  ChevronDown,
-  Crop,
-  ImagePlus,
-  Plus,
-  RefreshCw,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { Crop, ImagePlus, Plus, RefreshCw, Sparkles, X } from "lucide-react";
 import { Panel, PanelSection } from "@/components/ui/Panel";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Switch } from "@/components/ui/Switch";
 import { ValueSlider } from "@/components/ui/ValueSlider";
-import { matchColors, selectDevice } from "@/editor/actions";
+import { matchColors } from "@/editor/actions";
 import {
   GRADIENTS,
   MATCHED_GRADIENT_ID,
@@ -27,12 +19,7 @@ import {
   CANVAS_PRESETS,
   type CanvasPresetId,
 } from "@/editor/canvas";
-import {
-  CATEGORY_LABELS,
-  allDevices,
-  getDevice,
-  type DeviceCategory,
-} from "@/editor/devices/catalog";
+import { getDevice } from "@/editor/devices/catalog";
 import { hasGlass } from "@/editor/devices/draw";
 import { useFrames } from "@/editor/frames/frames";
 import { openPicker } from "@/editor/import/importScreenshot";
@@ -290,50 +277,10 @@ function MockupSection({ device }: { device: DeviceInstance }) {
   const spec = getDevice(device.deviceId);
   const set = (patch: Partial<DeviceInstance>, key?: string) =>
     updateDevice(device.key, patch, key && `${key}-${device.key}`);
-  const groups = (Object.keys(CATEGORY_LABELS) as DeviceCategory[])
-    .map((cat) => ({
-      cat,
-      items: allDevices().filter((d) => d.category === cat),
-    }))
-    .filter((g) => g.items.length);
 
   return (
     <PanelSection title="Mockup">
       <div className="space-y-1.5">
-        <label className="mf-row group relative flex h-12 items-center gap-3 rounded-[var(--radius-control)] pr-2 pl-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
-          <span className="sr-only">Device</span>
-          <span className="min-w-0 flex-1" aria-hidden>
-            <span className="block truncate text-ui font-medium text-ink">
-              {spec.name}
-            </span>
-            <span className="block font-mono text-[10px] text-faint tabular-nums">
-              {spec.nativeScreen.width} × {spec.nativeScreen.height} px
-            </span>
-          </span>
-          <span
-            aria-hidden
-            className="mf-caps flex h-7 items-center gap-1 rounded-[8px] px-2.5 text-muted shadow-[inset_0_0_0_1px_var(--mf-row-divider)] transition-colors group-hover:text-ink"
-          >
-            Change
-            <ChevronDown className="size-3" />
-          </span>
-          <select
-            value={device.deviceId}
-            onChange={(e) => selectDevice(e.currentTarget.value)}
-            className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0"
-          >
-            {groups.map(({ cat, items }) => (
-              <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
-                {items.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-
         {spec.colors.length > 1 && (
           <div
             role="radiogroup"
