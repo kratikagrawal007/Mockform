@@ -23,7 +23,7 @@ export default function PrivacyPage() {
           Privacy
         </h1>
         <p className="mt-2 text-label text-faint">
-          Last updated 19 November 2026 (analytics added)
+          Last updated 3 December 2026 (page-speed measurement added)
         </p>
 
         <div className="mt-8 space-y-6 text-[15px] leading-relaxed text-muted [&_h2]:mb-2 [&_h2]:text-[17px] [&_h2]:font-semibold [&_h2]:text-ink">
