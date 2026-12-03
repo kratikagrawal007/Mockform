@@ -1,7 +1,7 @@
 import { coverRect } from "@/editor/render/geometry";
 import type { Crop, Rect } from "@/editor/scene/types";
 import type { DeviceColor, DeviceGeometry, DeviceSpec, Radii } from "./catalog";
-import { luminance, rgba, shade } from "./material";
+import { luminance, parseHex, rgba, shade } from "./material";
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -98,134 +98,291 @@ function horizontal(ctx: Ctx, r: Rect, stops: [number, string][]) {
 
 /* ---------- Materials ---------- */
 
-/**
- * A metal shell: dark silhouette edge, the base colour lit from above-left,
- * and a thin polished bevel that catches the light.
- */
-function metalShell(ctx: Ctx, r: Rect, radius: Radii, color: DeviceColor) {
-  const light = luminance(color.body);
-  // Silhouette edge: a touch darker than the metal so the outline reads on any background.
-  fillRR(ctx, r, radius, shade(color.body, light > 0.7 ? -0.28 : -0.45));
-  const body = inset(r, 0.8);
-  const bodyR = shrink(radius, 0.8);
-  fillRR(ctx, body, bodyR, color.body);
-  // Top light / bottom shade, then left light / right shade.
-  fillRR(
-    ctx,
-    body,
-    bodyR,
-    vertical(ctx, body, [
-      [0, "rgba(255,255,255,0.32)"],
-      [0.18, "rgba(255,255,255,0.06)"],
-      [0.6, "rgba(0,0,0,0)"],
-      [1, "rgba(0,0,0,0.22)"],
-    ]),
-  );
-  fillRR(
-    ctx,
-    body,
-    bodyR,
-    horizontal(ctx, body, [
-      [0, "rgba(255,255,255,0.22)"],
-      [0.06, "rgba(255,255,255,0)"],
-      [0.94, "rgba(0,0,0,0)"],
-      [1, "rgba(0,0,0,0.2)"],
-    ]),
-  );
-  // Light wraps around the frame: surfaces facing the top-left catch it, the
-  // bottom-right falls into shade. A conic gradient around the centre does that.
-  if ("createConicGradient" in ctx) {
-    const cx = body.x + body.width / 2;
-    const cy = body.y + body.height / 2;
-    const conic = ctx.createConicGradient(0, cx, cy);
-    conic.addColorStop(0, "rgba(0,0,0,0.08)"); // right
-    conic.addColorStop(0.18, "rgba(0,0,0,0.28)"); // bottom-right
-    conic.addColorStop(0.4, "rgba(255,255,255,0.04)"); // bottom-left
-    conic.addColorStop(0.58, "rgba(255,255,255,0.18)"); // left
-    conic.addColorStop(0.66, "rgba(255,255,255,0.42)"); // top-left highlight
-    conic.addColorStop(0.75, "rgba(255,255,255,0.14)"); // top
-    conic.addColorStop(0.88, "rgba(0,0,0,0.02)"); // top-right
-    conic.addColorStop(1, "rgba(0,0,0,0.08)");
-    fillRR(ctx, body, bodyR, conic);
-  }
-  // Polished bevel line just inside the edge, brightest at the top.
-  strokeRR(
-    ctx,
-    inset(r, 2.2),
-    shrink(radius, 2.2),
-    vertical(ctx, r, [
-      [0, rgba(color.edge, 0.95)],
-      [0.5, rgba(color.edge, 0.35)],
-      [1, rgba(color.edge, 0.7)],
-    ]),
-    1.4,
-  );
+/** Direction the light comes from: above and to the left, like a softbox. */
+function lightAcross(ctx: Ctx, r: Rect, stops: [number, string][]) {
+  const g = ctx.createLinearGradient(r.x, r.y, r.x + r.width, r.y + r.height);
+  for (const [at, c] of stops) g.addColorStop(at, c);
+  return g;
 }
 
-/** Black front glass with a faint sheen and a crisp edge. */
+/* Fine brushed grain, generated once per canvas from a fixed seed so every
+   render (editor and export) is identical. Streaks run along one axis. */
+const grainCache = new WeakMap<object, CanvasPattern | null>();
+function grain(ctx: Ctx): CanvasPattern | null {
+  if (grainCache.has(ctx)) return grainCache.get(ctx) ?? null;
+  const size = 96;
+  let tile: OffscreenCanvas | HTMLCanvasElement | null = null;
+  if (typeof OffscreenCanvas !== "undefined")
+    tile = new OffscreenCanvas(size, size);
+  else if (typeof document !== "undefined") {
+    tile = document.createElement("canvas");
+    tile.width = size;
+    tile.height = size;
+  }
+  const tctx = tile?.getContext("2d") as
+    | CanvasRenderingContext2D
+    | OffscreenCanvasRenderingContext2D
+    | null
+    | undefined;
+  if (!tile || !tctx) {
+    grainCache.set(ctx, null);
+    return null;
+  }
+  const img = tctx.createImageData(size, size);
+  let seed = 9301;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let y = 0; y < size; y++) {
+    const row = rand(); // each row shares a tone: that's what reads as brushing
+    for (let x = 0; x < size; x++) {
+      const v = Math.round((row * 0.7 + rand() * 0.3) * 255);
+      const i = (y * size + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+  }
+  tctx.putImageData(img, 0, 0);
+  const pattern = ctx.createPattern(tile, "repeat");
+  grainCache.set(ctx, pattern);
+  return pattern;
+}
+
+function withGrain(
+  ctx: Ctx,
+  path: () => void,
+  alpha: number,
+  vertical = false,
+) {
+  const pattern = grain(ctx);
+  if (!pattern) return;
+  ctx.save();
+  path();
+  ctx.clip();
+  if (vertical && "setTransform" in pattern) {
+    // Rotate the streaks to run up and down (the long sides of a phone).
+    pattern.setTransform(new DOMMatrix().rotate(90));
+  }
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = "overlay";
+  ctx.fillStyle = pattern;
+  ctx.fillRect(-1e4, -1e4, 2e4, 2e4);
+  ctx.restore();
+  if (vertical && "setTransform" in pattern)
+    pattern.setTransform(new DOMMatrix());
+}
+
+/**
+ * How a rounded metal edge catches light from the front, from the outer
+ * silhouette (0) to where it tucks under the glass (1). Positive values lean
+ * towards the polished highlight colour, negative towards shadow.
+ */
+const EDGE_PROFILE: [number, number][] = [
+  [0, -0.62],
+  [0.07, -0.34],
+  [0.17, 0.2],
+  [0.27, 0.62],
+  [0.36, 0.42],
+  [0.5, 0.08],
+  [0.66, 0.16],
+  [0.8, -0.04],
+  [0.92, -0.32],
+  [1, -0.55],
+];
+
+function profileAt(t: number) {
+  for (let i = 1; i < EDGE_PROFILE.length; i++) {
+    const [t1, v1] = EDGE_PROFILE[i];
+    const [t0, v0] = EDGE_PROFILE[i - 1];
+    if (t <= t1) return v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
+  }
+  return EDGE_PROFILE[EDGE_PROFILE.length - 1][1];
+}
+
+/** Blends two hex colours; `t` = 0 gives `a`, 1 gives `b`. */
+function mix(a: string, b: string, t: number) {
+  const pa = parseHex(a);
+  const pb = parseHex(b);
+  if (!pa || !pb) return a;
+  const c = pa.map((v, i) => Math.round(v + (pb[i] - v) * t));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+/**
+ * A metal frame seen from the front. The visible band (`ring` wide) is a
+ * rounded edge, shaded by sweeping EDGE_PROFILE across it in fine steps so
+ * the light rolls smoothly over the curve. Then the whole band is lit from
+ * the top-left (brighter there, dimmer bottom-right) and given a faint
+ * brushed grain.
+ */
+function metalShell(
+  ctx: Ctx,
+  r: Rect,
+  radius: Radii,
+  color: DeviceColor,
+  ring = 8,
+) {
+  const bright = luminance(color.body) > 0.62;
+
+  // Whole body first (visible wherever no glass covers it, e.g. a chin).
+  fillRR(
+    ctx,
+    r,
+    radius,
+    lightAcross(ctx, r, [
+      [0, shade(color.body, bright ? 0.1 : 0.18)],
+      [0.45, color.body],
+      [1, shade(color.body, bright ? -0.14 : -0.28)],
+    ]),
+  );
+
+  // The rounded edge, as many thin overlapping rings.
+  const highlight = shade(color.edge, bright ? 0.35 : 0.25);
+  const steps = Math.max(12, Math.round(ring * 2.5));
+  const step = ring / steps;
+  for (let i = 0; i < steps; i++) {
+    const t = (i + 0.5) / steps;
+    const v = profileAt(t);
+    const c =
+      v >= 0
+        ? mix(
+            color.body,
+            v > 0.4 ? highlight : color.edge,
+            Math.min(1, v / 0.4),
+          )
+        : shade(color.body, v * (bright ? 0.75 : 1));
+    strokeRR(ctx, inset(r, t * ring), shrink(radius, t * ring), c, step * 1.4);
+  }
+
+  // Directional light over the band only.
+  const band = () => {
+    ctx.beginPath();
+    ctx.roundRect(r.x, r.y, r.width, r.height, radius);
+    const inner = inset(r, ring);
+    ctx.roundRect(
+      inner.x,
+      inner.y,
+      inner.width,
+      inner.height,
+      shrink(radius, ring),
+    );
+  };
+  ctx.save();
+  band();
+  ctx.clip("evenodd");
+  ctx.fillStyle = lightAcross(ctx, r, [
+    [0, "rgba(255,255,255,0.2)"],
+    [0.3, "rgba(255,255,255,0.05)"],
+    [0.55, "rgba(0,0,0,0)"],
+    [0.8, "rgba(0,0,0,0.16)"],
+    [1, "rgba(0,0,0,0.08)"],
+  ]);
+  ctx.fillRect(r.x, r.y, r.width, r.height);
+  ctx.restore();
+  withGrain(ctx, () => rr(ctx, r, radius), bright ? 0.05 : 0.06);
+}
+
+/**
+ * Black front glass. Its edge is a polished chamfer that catches a thin line
+ * of light along the top-left, and the glass itself lifts very slightly
+ * where the light hits it.
+ */
 function frontGlass(ctx: Ctx, r: Rect, radius: Radii, fill?: string) {
   fillRR(
     ctx,
     r,
     radius,
     fill ??
-      vertical(ctx, r, [
-        [0, GLASS_TOP],
+      lightAcross(ctx, r, [
+        [0, "#1a1a1e"],
+        [0.35, GLASS_TOP],
         [1, GLASS_BOTTOM],
       ]),
   );
-  // Where metal meets glass: a dark seam, then a hairline highlight on the glass edge.
-  strokeRR(ctx, r, radius, "rgba(0,0,0,0.65)", 1.2);
+  // Seam between frame and glass.
+  strokeRR(ctx, r, radius, "rgba(0,0,0,0.75)", 1.2);
+  // Chamfer highlight.
   strokeRR(
     ctx,
-    inset(r, 1.4),
-    shrink(radius, 1.4),
-    "rgba(255,255,255,0.07)",
-    1,
+    inset(r, 1.3),
+    shrink(radius, 1.3),
+    lightAcross(ctx, r, [
+      [0, "rgba(255,255,255,0.3)"],
+      [0.3, "rgba(255,255,255,0.1)"],
+      [0.6, "rgba(255,255,255,0.03)"],
+      [1, "rgba(255,255,255,0.1)"],
+    ]),
+    0.9,
   );
 }
 
-/** A side button: a small rounded bar shaded like a cylinder. */
+/**
+ * A side button: a rounded bar standing proud of the frame, shaded as a
+ * cylinder (lit on the outside face), with end caps and a contact shadow.
+ */
 function button(ctx: Ctx, r: Rect, color: DeviceColor, side: "left" | "right") {
   const outer = side === "left" ? 0 : 1;
+  const rad = Math.min(r.width, 3);
+  // Contact shadow on the frame just under the button.
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 3;
+  ctx.shadowOffsetY = 1;
+  fillRR(ctx, r, rad, shade(color.body, -0.3));
+  ctx.restore();
   fillRR(
     ctx,
     r,
-    Math.min(r.width, 2.4),
+    rad,
     horizontal(ctx, r, [
-      [outer, shade(color.body, -0.35)],
-      [0.5, color.edge],
-      [1 - outer, shade(color.body, -0.1)],
+      [outer, shade(color.body, -0.4)],
+      [Math.abs(outer - 0.3), shade(color.edge, 0.25)],
+      [0.6, color.body],
+      [1 - outer, shade(color.body, -0.25)],
     ]),
   );
   fillRR(
     ctx,
     r,
-    Math.min(r.width, 2.4),
+    rad,
     vertical(ctx, r, [
-      [0, "rgba(255,255,255,0.25)"],
-      [0.12, "rgba(255,255,255,0)"],
-      [0.88, "rgba(0,0,0,0)"],
-      [1, "rgba(0,0,0,0.3)"],
+      [0, "rgba(255,255,255,0.4)"],
+      [0.06, "rgba(255,255,255,0.05)"],
+      [0.94, "rgba(0,0,0,0.05)"],
+      [1, "rgba(0,0,0,0.4)"],
     ]),
   );
 }
 
-/** A camera lens: dark glass with a coloured coating and a pin-point reflection. */
+/**
+ * A camera lens: a dark barrel ring, then coated glass with a blue-violet
+ * tint deep inside, a curved reflection and a pin-point highlight.
+ */
 function lens(ctx: Ctx, x: number, y: number, r: number) {
-  const g = ctx.createRadialGradient(
-    x - r * 0.3,
-    y - r * 0.3,
-    r * 0.1,
-    x,
-    y,
-    r,
-  );
-  g.addColorStop(0, "#2a3550");
-  g.addColorStop(0.55, "#0d1220");
-  g.addColorStop(1, "#05070c");
+  dot(ctx, x, y, r * 1.18, "#0b0b0d");
+  const ring = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+  ring.addColorStop(0, "rgba(255,255,255,0.18)");
+  ring.addColorStop(1, "rgba(255,255,255,0.02)");
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.08, 0, Math.PI * 2);
+  ctx.strokeStyle = ring;
+  ctx.lineWidth = Math.max(0.4, r * 0.12);
+  ctx.stroke();
+  const g = ctx.createRadialGradient(x, y, r * 0.05, x, y, r);
+  g.addColorStop(0, "#26304f");
+  g.addColorStop(0.35, "#141a2e");
+  g.addColorStop(0.75, "#07090f");
+  g.addColorStop(1, "#020203");
   dot(ctx, x, y, r, g);
-  dot(ctx, x - r * 0.35, y - r * 0.35, r * 0.22, "rgba(170,200,255,0.55)");
+  // Coating sheen: a faint violet arc low on the right.
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.62, Math.PI * 0.05, Math.PI * 0.65);
+  ctx.strokeStyle = "rgba(140,120,255,0.35)";
+  ctx.lineWidth = Math.max(0.3, r * 0.14);
+  ctx.stroke();
+  dot(ctx, x - r * 0.34, y - r * 0.36, r * 0.2, "rgba(210,225,255,0.75)");
+  dot(ctx, x + r * 0.28, y + r * 0.3, r * 0.08, "rgba(210,225,255,0.3)");
 }
 
 /* ---------- Screen ---------- */
@@ -275,30 +432,48 @@ function drawScreen(
   }
 
   if (glare) {
-    // Soft reflection of a light source above-left: broad, faint, no hard edges.
+    // Reflections on the cover glass, as if a softbox sits above-left:
+    // a broad falloff from that corner, then one faint diagonal band (the
+    // window's edge) crossing the upper half. Kept subtle so it never
+    // washes out the screenshot.
     const long = Math.max(screen.width, screen.height);
     const g = ctx.createLinearGradient(
       screen.x,
       screen.y,
-      screen.x + long * 0.55,
-      screen.y + long * 0.75,
+      screen.x + long * 0.6,
+      screen.y + long * 0.8,
     );
-    g.addColorStop(0, "rgba(255,255,255,0.13)");
-    g.addColorStop(0.35, "rgba(255,255,255,0.045)");
-    g.addColorStop(0.7, "rgba(255,255,255,0)");
+    g.addColorStop(0, "rgba(255,255,255,0.12)");
+    g.addColorStop(0.3, "rgba(255,255,255,0.04)");
+    g.addColorStop(0.65, "rgba(255,255,255,0)");
     ctx.fillStyle = g;
     ctx.fillRect(screen.x, screen.y, screen.width, screen.height);
-    // Edge catch-light along the top of the glass.
+
+    const band = ctx.createLinearGradient(
+      screen.x,
+      screen.y + screen.height * 0.05,
+      screen.x + screen.width,
+      screen.y + screen.height * 0.45,
+    );
+    band.addColorStop(0, "rgba(255,255,255,0)");
+    band.addColorStop(0.42, "rgba(255,255,255,0)");
+    band.addColorStop(0.5, "rgba(255,255,255,0.055)");
+    band.addColorStop(0.62, "rgba(255,255,255,0.02)");
+    band.addColorStop(0.7, "rgba(255,255,255,0)");
+    ctx.fillStyle = band;
+    ctx.fillRect(screen.x, screen.y, screen.width, screen.height);
+
+    // The glass edge catches a sliver of light along the top.
     const top = ctx.createLinearGradient(
       0,
       screen.y,
       0,
-      screen.y + screen.height * 0.04,
+      screen.y + screen.height * 0.035,
     );
-    top.addColorStop(0, "rgba(255,255,255,0.08)");
+    top.addColorStop(0, "rgba(255,255,255,0.09)");
     top.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = top;
-    ctx.fillRect(screen.x, screen.y, screen.width, screen.height * 0.04);
+    ctx.fillRect(screen.x, screen.y, screen.width, screen.height * 0.035);
   }
   ctx.restore();
 }
@@ -439,10 +614,10 @@ function drawHandheld(
 ) {
   const b = spec.body;
   for (const [side, start, length] of spec.buttons ?? []) {
-    const x = side === "left" ? b.x - 4 : b.x + b.width - 0.5;
+    const x = side === "left" ? b.x - 4 : b.x + b.width - 1.5;
     button(
       ctx,
-      { x, y: b.y + start * b.height, width: 4.5, height: length * b.height },
+      { x, y: b.y + start * b.height, width: 5.5, height: length * b.height },
       color,
       side,
     );
@@ -456,10 +631,14 @@ function drawHandheld(
     frontGlass(ctx, inset(b, ring), shrink(b.radius, ring));
     // Antenna lines: thin breaks in the metal band, near each corner.
     if (spec.buttons?.length) {
-      ctx.fillStyle = rgba(shade(color.body, -0.4), 0.55);
       for (const fy of [0.11, 0.89]) {
-        ctx.fillRect(b.x, b.y + b.height * fy, ring, 2.2);
-        ctx.fillRect(b.x + b.width - ring, b.y + b.height * fy, ring, 2.2);
+        const y = b.y + b.height * fy;
+        for (const x of [b.x, b.x + b.width - ring]) {
+          ctx.fillStyle = rgba(shade(color.body, -0.45), 0.6);
+          ctx.fillRect(x, y, ring, 2);
+          ctx.fillStyle = "rgba(255,255,255,0.18)";
+          ctx.fillRect(x, y + 2, ring, 0.6);
+        }
       }
     }
   } else {
@@ -475,6 +654,17 @@ function drawHandheld(
       ]),
     );
     strokeRR(ctx, face, shrink(b.radius, 3.5), "rgba(0,0,0,0.25)", 1);
+    // The front is glass too: a soft top-left gloss over the colour.
+    fillRR(
+      ctx,
+      face,
+      shrink(b.radius, 3.5),
+      lightAcross(ctx, face, [
+        [0, "rgba(255,255,255,0.14)"],
+        [0.4, "rgba(255,255,255,0.02)"],
+        [1, "rgba(0,0,0,0.05)"],
+      ]),
+    );
     const ring = spec.ring ?? 5;
     frontGlass(
       ctx,
@@ -496,7 +686,17 @@ function drawHandheld(
     const cy = s.y + s.height + bottom / 2;
     const r = Math.min(bottom * 0.32, 34);
     const darkFace = luminance(color.face) < 0.3;
-    dot(ctx, cx, cy, r, darkFace ? "#0a0a0b" : shade(color.face, -0.03));
+    // A shallow dish: darker at the top (in its own shadow), lighter below.
+    dot(
+      ctx,
+      cx,
+      cy,
+      r,
+      vertical(ctx, { x: cx - r, y: cy - r, width: r * 2, height: r * 2 }, [
+        [0, darkFace ? "#050506" : shade(color.face, -0.1)],
+        [1, darkFace ? "#18181b" : shade(color.face, 0.02)],
+      ]),
+    );
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.lineWidth = 2.4;
@@ -528,65 +728,118 @@ function drawLaptop(
   screenFn: () => void,
 ) {
   const b = spec.body;
-  metalShell(ctx, b, b.radius, color);
+  metalShell(ctx, b, b.radius, color, 4);
   frontGlass(ctx, inset(b, 4), shrink(b.radius, 4));
   screenFn();
   drawCamera(ctx, spec, spec.screen);
   if (!spec.base) return;
 
   const base = spec.base;
-  const radius: Radii = [4, 4, base.height * 0.65, base.height * 0.65];
-  // The slab: lit top edge, metal face darkening downwards, dark underside.
-  fillRR(ctx, base, radius, shade(color.body, -0.35));
-  const face = inset(base, 0.8);
+  const bright = luminance(color.body) > 0.62;
+
+  // Hinge: a dark gap running almost the full width under the lid, partly
+  // hidden behind the base.
+  const hinge = {
+    x: b.x + 14,
+    y: base.y - 3,
+    width: b.width - 28,
+    height: 6,
+  };
+  fillRR(
+    ctx,
+    hinge,
+    [0, 0, 2, 2],
+    vertical(ctx, hinge, [
+      [0, "#050506"],
+      [0.6, "#1b1b1f"],
+      [1, "#0b0b0d"],
+    ]),
+  );
+
+  // Base slab, seen almost edge-on: a thin lit top deck, then the front lip
+  // curving away underneath into shadow. Ends are rounded.
+  const radius: Radii = [3, 3, base.height * 0.7, base.height * 0.7];
+  fillRR(ctx, base, radius, shade(color.body, bright ? -0.38 : -0.55));
+  const face = inset(base, 0.7);
   fillRR(
     ctx,
     face,
     radius,
     vertical(ctx, face, [
-      [0, shade(color.edge, 0.15)],
-      [0.12, color.edge],
-      [0.3, color.body],
-      [0.75, shade(color.body, -0.12)],
-      [1, shade(color.body, -0.38)],
+      [0, shade(color.edge, 0.35)],
+      [0.1, color.edge],
+      [0.22, shade(color.edge, -0.04)],
+      [0.26, color.body],
+      [0.55, shade(color.body, -0.06)],
+      [0.85, shade(color.body, -0.26)],
+      [1, shade(color.body, -0.5)],
     ]),
   );
-  // Specular sweep along the front lip.
+  withGrain(ctx, () => rr(ctx, face, radius), bright ? 0.06 : 0.09);
+  // Light falls off towards both ends (the slab curves away).
   fillRR(
     ctx,
     face,
     radius,
     horizontal(ctx, face, [
-      [0, "rgba(0,0,0,0.25)"],
-      [0.12, "rgba(255,255,255,0)"],
-      [0.5, "rgba(255,255,255,0.18)"],
-      [0.88, "rgba(255,255,255,0)"],
-      [1, "rgba(0,0,0,0.25)"],
+      [0, "rgba(0,0,0,0.38)"],
+      [0.04, "rgba(0,0,0,0.08)"],
+      [0.3, "rgba(255,255,255,0.08)"],
+      [0.5, "rgba(255,255,255,0.14)"],
+      [0.7, "rgba(255,255,255,0.06)"],
+      [0.96, "rgba(0,0,0,0.08)"],
+      [1, "rgba(0,0,0,0.38)"],
     ]),
   );
-  // Hinge: the lid casts a thin dark line onto the base.
-  ctx.fillStyle = vertical(ctx, { x: 0, y: base.y, width: 0, height: 5 }, [
-    [0, "rgba(0,0,0,0.55)"],
+  // Crisp specular line where the deck turns into the lip.
+  ctx.fillStyle = horizontal(ctx, face, [
+    [0.02, "rgba(255,255,255,0)"],
+    [0.3, "rgba(255,255,255,0.55)"],
+    [0.5, "rgba(255,255,255,0.75)"],
+    [0.7, "rgba(255,255,255,0.5)"],
+    [0.98, "rgba(255,255,255,0)"],
+  ]);
+  ctx.fillRect(face.x, face.y + face.height * 0.22, face.width, 0.9);
+  // The lid shades the deck right below it.
+  ctx.fillStyle = vertical(ctx, { x: 0, y: base.y, width: 0, height: 6 }, [
+    [0, "rgba(0,0,0,0.5)"],
     [1, "rgba(0,0,0,0)"],
   ]);
-  ctx.fillRect(b.x + 6, base.y, b.width - 12, 5);
-  // Thumb scoop.
-  const notchW = base.width * 0.124;
+  ctx.fillRect(b.x + 4, base.y, b.width - 8, 6);
+  // Thumb scoop: a recess cut into the front, shaded inside.
+  const notchW = base.width * 0.12;
   const notch = {
     x: base.x + (base.width - notchW) / 2,
-    y: base.y,
+    y: base.y + 0.7,
     width: notchW,
-    height: base.height * 0.34,
+    height: base.height * 0.42,
   };
   fillRR(
     ctx,
     notch,
     [0, 0, notch.height, notch.height],
     vertical(ctx, notch, [
-      [0, "rgba(0,0,0,0.35)"],
-      [1, "rgba(0,0,0,0.08)"],
+      [0, "rgba(0,0,0,0.42)"],
+      [0.7, "rgba(0,0,0,0.12)"],
+      [1, "rgba(255,255,255,0.12)"],
     ]),
   );
+  // Rubber feet: just a soft dark hint under the front corners.
+  for (const fx of [0.075, 0.925]) {
+    const cx = base.x + base.width * fx;
+    const foot = ctx.createRadialGradient(
+      cx,
+      base.y + base.height,
+      0,
+      cx,
+      base.y + base.height,
+      22,
+    );
+    foot.addColorStop(0, "rgba(0,0,0,0.55)");
+    foot.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = foot;
+    ctx.fillRect(cx - 22, base.y + base.height - 3, 44, 3);
+  }
 }
 
 function drawDesktop(
@@ -614,19 +867,53 @@ function drawDesktop(
       [1, "rgba(0,0,0,0.25)"],
     ]);
     ctx.fillRect(neck.x, neck.y, neck.width, neck.height);
-    // Foot: lit top edge and a darker front face.
+    // Satin finish, brushed along the length of the neck.
+    withGrain(
+      ctx,
+      () => ctx.rect(neck.x, neck.y, neck.width, neck.height),
+      0.05,
+      true,
+    );
+    // The neck sits in a slot in the foot: a little shadow where they meet.
+    ctx.fillStyle = vertical(
+      ctx,
+      { x: 0, y: foot.y - 6, width: 0, height: 6 },
+      [
+        [0, "rgba(0,0,0,0)"],
+        [1, "rgba(0,0,0,0.35)"],
+      ],
+    );
+    ctx.fillRect(neck.x, foot.y - 6, neck.width, 6);
+    // Foot: a plate seen nearly edge-on. The top surface faces up into the
+    // light, then a polished edge line, then the front face in shadow.
+    const footR: Radii = [3, 3, foot.height * 0.6, foot.height * 0.6];
+    fillRR(ctx, foot, footR, shade(color.body, -0.5));
+    const top = inset(foot, 0.6);
     fillRR(
       ctx,
-      foot,
-      [4, 4, 10, 10],
-      vertical(ctx, foot, [
-        [0, shade(color.edge, 0.2)],
-        [0.25, color.body],
-        [1, shade(color.body, -0.35)],
+      top,
+      footR,
+      vertical(ctx, top, [
+        [0, shade(color.edge, 0.3)],
+        [0.35, color.edge],
+        [0.42, shade(color.body, 0.05)],
+        [1, shade(color.body, -0.4)],
+      ]),
+    );
+    fillRR(
+      ctx,
+      top,
+      footR,
+      horizontal(ctx, top, [
+        [0, "rgba(0,0,0,0.3)"],
+        [0.1, "rgba(0,0,0,0)"],
+        [0.5, "rgba(255,255,255,0.12)"],
+        [0.9, "rgba(0,0,0,0)"],
+        [1, "rgba(0,0,0,0.3)"],
       ]),
     );
   }
-  metalShell(ctx, b, b.radius, color);
+  metalShell(ctx, b, b.radius, color, 5);
   const s = spec.screen;
   if (spec.ring) {
     // Coloured chin below a black glass panel.
@@ -689,7 +976,19 @@ function drawWatch(
     ]);
     ctx.fillRect(band.x, y0, band.width, y1 - y0);
   }
-  // Digital crown with ridges, and the side button.
+  // Sport band detail, kept inside the strap's outline: a soft sheen line
+  // down each moulded edge.
+  ctx.save();
+  rr(ctx, band, bandW * 0.3);
+  ctx.clip();
+  for (const fx of [0.06, 0.94]) {
+    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    ctx.fillRect(band.x + band.width * fx - 1, 0, 2, spec.height);
+  }
+  ctx.restore();
+
+  // Digital crown: a knurled cylinder (ridges catch light on their tops),
+  // then the flat side button below it.
   const crown = {
     x: b.x + b.width - 6,
     y: b.y + b.height * 0.27,
@@ -697,9 +996,12 @@ function drawWatch(
     height: 72,
   };
   button(ctx, crown, color, "right");
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  for (let y = crown.y + 6; y < crown.y + crown.height - 4; y += 5)
-    ctx.fillRect(crown.x + 8, y, 12, 1.4);
+  for (let y = crown.y + 5; y < crown.y + crown.height - 4; y += 4.5) {
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.fillRect(crown.x + 7, y, 13, 1.3);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(crown.x + 7, y + 1.3, 13, 0.7);
+  }
   button(
     ctx,
     { x: b.x + b.width - 5, y: b.y + b.height * 0.5, width: 13, height: 84 },
@@ -707,7 +1009,7 @@ function drawWatch(
     "right",
   );
 
-  metalShell(ctx, b, b.radius, color);
+  metalShell(ctx, b, b.radius, color, 6);
   frontGlass(ctx, inset(b, 6), shrink(b.radius, 6));
   screenFn();
   // Domed glass catches a curved highlight along its top edge.
