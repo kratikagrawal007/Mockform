@@ -17,7 +17,15 @@ const REDUCED_MS = 450;
 const MAX_WAIT_MS = 5000;
 /** Where the counter waits until the editor reports it's ready. */
 const HOLD_AT = 0.92;
-const EXIT_MS = 650;
+/** Once the editor is ready, the last few percent take this long. */
+const FINISH_MS = 450;
+/** Pause on "100%" before the hand-off starts. */
+const LAND_MS = 240;
+/** The hand-off: contents clear, the board grows to fill the screen and
+    becomes the workspace, then fades as the editor's panels ease in. */
+const EXIT_MS = 1250;
+/** When the panels start easing in, measured from the start of the exit. */
+const REVEAL_AT_MS = 700;
 
 // Played once per page load: coming back to the editor from another page
 // doesn't replay it.
@@ -157,16 +165,30 @@ export function LaunchLoader() {
     if (phase !== "loading") return;
     played = true;
 
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const duration = reduced ? REDUCED_MS : MIN_MS;
-    const start = performance.now();
-    let frame = 0;
-    let finished = false;
-    let exitTimer = 0;
-
     // Automated browsers (tests, the asset script) skip the intro unless
     // they ask for it with ?intro.
     const skip = navigator.webdriver && !location.search.includes("intro");
+    const root = document.documentElement;
+    // Holds the editor's panels slightly offset and transparent until the
+    // loader hands over, so they can ease into place.
+    if (!skip) root.dataset.intro = "playing";
+
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const duration = reduced ? REDUCED_MS : MIN_MS;
+    const start = performance.now();
+    let readyAt = 0;
+    let frame = 0;
+    const timers: number[] = [];
+    const later = (fn: () => void, ms: number) =>
+      timers.push(window.setTimeout(fn, ms));
+
+    const handOff = () => {
+      setPhase("done");
+      later(() => (root.dataset.intro = "reveal"), reduced ? 0 : REVEAL_AT_MS);
+      later(() => setPhase("gone"), reduced ? 150 : EXIT_MS);
+      // Drop the attribute once the panels' own transitions have finished.
+      later(() => delete root.dataset.intro, reduced ? 200 : EXIT_MS + 500);
+    };
 
     const tick = (now: number) => {
       if (skip) {
@@ -174,25 +196,21 @@ export function LaunchLoader() {
         return;
       }
       const elapsed = now - start;
-      const ready =
-        !!document.querySelector('[data-ready="true"]') ||
-        elapsed > MAX_WAIT_MS;
-      const timed = ease(Math.min(1, elapsed / duration));
-      const progress = ready ? timed : Math.min(timed, HOLD_AT);
+      if (
+        !readyAt &&
+        (document.querySelector('[data-ready="true"]') || elapsed > MAX_WAIT_MS)
+      ) {
+        readyAt = now;
+      }
+      // The counter follows the clock, but waits at HOLD_AT until the editor
+      // is ready, then glides the rest of the way instead of jumping.
+      const cap = readyAt
+        ? HOLD_AT + (1 - HOLD_AT) * Math.min(1, (now - readyAt) / FINISH_MS)
+        : HOLD_AT;
+      const progress = Math.min(ease(Math.min(1, elapsed / duration)), cap);
       setPercent(Math.floor(progress * 100));
-      if (progress >= 1 && !finished) {
-        finished = true;
-        // Let "100%" land for a beat, then lift the curtain.
-        exitTimer = window.setTimeout(
-          () => {
-            setPhase("done");
-            exitTimer = window.setTimeout(
-              () => setPhase("gone"),
-              reduced ? 150 : EXIT_MS,
-            );
-          },
-          reduced ? 0 : 260,
-        );
+      if (progress >= 1) {
+        later(handOff, reduced ? 0 : LAND_MS);
         return;
       }
       frame = requestAnimationFrame(tick);
@@ -200,7 +218,8 @@ export function LaunchLoader() {
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
-      clearTimeout(exitTimer);
+      timers.forEach(clearTimeout);
+      delete root.dataset.intro;
     };
     // Runs once for the loading phase only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -216,52 +235,54 @@ export function LaunchLoader() {
       className="mf-loader"
     >
       <div className="mf-loader-board">
-        {/* Rulers along the top and left edges. */}
-        <div className="mf-loader-ruler mf-loader-ruler-top">
-          {RULER_TOP.map((i) => (
-            <span key={i} style={{ left: `${i * 10}%` }}>
-              {i * 100}
+        <div className="mf-loader-inner">
+          {/* Rulers along the top and left edges. */}
+          <div className="mf-loader-ruler mf-loader-ruler-top">
+            {RULER_TOP.map((i) => (
+              <span key={i} style={{ left: `${i * 10}%` }}>
+                {i * 100}
+              </span>
+            ))}
+          </div>
+          <div className="mf-loader-ruler mf-loader-ruler-left">
+            {RULER_LEFT.map((i) => (
+              <span key={i} style={{ top: `${i * 14}%` }}>
+                {i * 100}
+              </span>
+            ))}
+          </div>
+
+          {/* Grid lines that draw in, alternating direction. */}
+          <div className="mf-loader-grid">
+            {V_LINES.map((x, i) => (
+              <span
+                key={`v${x}`}
+                className="mf-loader-vline"
+                data-from={i % 2 ? "bottom" : "top"}
+                style={{ left: `${x}%`, animationDelay: `${i * 0.045}s` }}
+              />
+            ))}
+            {H_LINES.map((y, i) => (
+              <span
+                key={`h${y}`}
+                className="mf-loader-hline"
+                data-from={i % 2 ? "right" : "left"}
+                style={{ top: `${y}%`, animationDelay: `${0.12 + i * 0.06}s` }}
+              />
+            ))}
+          </div>
+
+          <div className="mf-loader-stage">
+            <FormingDevices />
+          </div>
+
+          {/* The tab cut into the bottom edge, with the rolling counter. */}
+          <div className="mf-loader-tab">
+            <span className="mf-loader-tab-label">
+              {phase === "done" ? "ready" : "loading"}
             </span>
-          ))}
-        </div>
-        <div className="mf-loader-ruler mf-loader-ruler-left">
-          {RULER_LEFT.map((i) => (
-            <span key={i} style={{ top: `${i * 14}%` }}>
-              {i * 100}
-            </span>
-          ))}
-        </div>
-
-        {/* Grid lines that draw in, alternating direction. */}
-        <div className="mf-loader-grid">
-          {V_LINES.map((x, i) => (
-            <span
-              key={`v${x}`}
-              className="mf-loader-vline"
-              data-from={i % 2 ? "bottom" : "top"}
-              style={{ left: `${x}%`, animationDelay: `${i * 0.045}s` }}
-            />
-          ))}
-          {H_LINES.map((y, i) => (
-            <span
-              key={`h${y}`}
-              className="mf-loader-hline"
-              data-from={i % 2 ? "right" : "left"}
-              style={{ top: `${y}%`, animationDelay: `${0.12 + i * 0.06}s` }}
-            />
-          ))}
-        </div>
-
-        <div className="mf-loader-stage">
-          <FormingDevices />
-        </div>
-
-        {/* The tab cut into the bottom edge, with the rolling counter. */}
-        <div className="mf-loader-tab">
-          <span className="mf-loader-tab-label">
-            {phase === "done" ? "ready" : "loading"}
-          </span>
-          <Counter value={percent} />
+            <Counter value={percent} />
+          </div>
         </div>
       </div>
     </div>

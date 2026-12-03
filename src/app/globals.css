@@ -438,7 +438,7 @@ body {
    holding a rolling percentage. */
 :root {
   --mf-loader-frame: #060607;
-  --mf-loader-board: #121215;
+  --mf-loader-board: var(--mf-workspace);
   --mf-loader-line: rgb(255 255 255 / 0.075);
   --mf-loader-ruler: rgb(255 255 255 / 0.32);
   --mf-loader-ink: #f3f2ef;
@@ -446,7 +446,7 @@ body {
 }
 [data-theme="light"] {
   --mf-loader-frame: #111111;
-  --mf-loader-board: #f4f2ee;
+  --mf-loader-board: var(--mf-workspace);
   --mf-loader-line: rgb(20 18 14 / 0.08);
   --mf-loader-ruler: rgb(20 18 14 / 0.38);
   --mf-loader-ink: #16151a;
@@ -457,28 +457,56 @@ body {
   position: fixed;
   inset: 0;
   z-index: 100;
-  padding: 12px;
   background: var(--mf-loader-frame);
   pointer-events: none;
-  transition: opacity 600ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-.mf-loader[data-phase="done"] {
-  opacity: 0;
 }
 
+/* The board covers the whole screen and is clipped to a rounded inset; the
+   frame is what shows outside the clip. Its colour matches the editor's
+   workspace, so on exit it can open up to full-bleed and simply become the
+   editor's background. */
 .mf-loader-board {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 22px;
+  position: absolute;
+  inset: 0;
   background: var(--mf-loader-board);
   color: var(--mf-loader-ink);
-  transform-origin: 50% 60%;
-  animation: mf-loader-board-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  transition: transform 650ms cubic-bezier(0.4, 0, 0.2, 1);
+  clip-path: inset(12px round 22px);
+  animation: mf-loader-board-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.mf-loader-inner {
+  position: absolute;
+  inset: 12px;
+  overflow: hidden;
+}
+
+/* Entrance animations above use "backwards" fill, not "both": a lingering
+   animation would pin opacity/clip/transform and stop the exit transitions.
+
+   Exit, in three overlapping beats:
+   1. 0-450 ms: rulers, grid and phones clear; the tab slides down out.
+   2. 150-800 ms: the clip opens to the screen edges and the corners square
+      off, so the board fills the window in the workspace colour.
+   3. 800-1200 ms: the frame drops away unseen behind the board, and the
+      board fades while the editor's panels ease in. */
+.mf-loader[data-phase="done"] {
+  background-color: transparent;
+  transition: background-color 0s linear 800ms;
 }
 .mf-loader[data-phase="done"] .mf-loader-board {
-  transform: scale(1.035);
+  clip-path: inset(0 round 0);
+  opacity: 0;
+  transition:
+    clip-path 650ms cubic-bezier(0.65, 0, 0.35, 1) 150ms,
+    opacity 400ms cubic-bezier(0.4, 0, 0.2, 1) 800ms;
+}
+.mf-loader[data-phase="done"] .mf-loader-ruler,
+.mf-loader[data-phase="done"] .mf-loader-grid {
+  opacity: 0;
+  transition: opacity 350ms ease-out;
+}
+.mf-loader[data-phase="done"] .mf-loader-tab {
+  transform: translate(-50%, 100%);
+  transition: transform 450ms cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 /* Rulers: fine ticks every 1%, taller ones every 10%, with labels. */
@@ -488,7 +516,7 @@ body {
   font-size: 9px;
   line-height: 1;
   color: var(--mf-loader-ruler);
-  animation: mf-loader-fade 600ms ease-out 150ms both;
+  animation: mf-loader-fade 600ms ease-out 150ms backwards;
 }
 .mf-loader-ruler span {
   position: absolute;
@@ -592,11 +620,11 @@ body {
   height: auto;
   overflow: visible;
   transition:
-    transform 650ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 400ms ease-out;
+    transform 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 380ms ease-out;
 }
 .mf-loader[data-phase="done"] .mf-loader-devices {
-  transform: translateY(-14px) scale(0.97);
+  transform: translateY(-10px) scale(0.98);
   opacity: 0;
 }
 .mf-loader-phone {
@@ -643,7 +671,8 @@ body {
   font-size: 17px;
   line-height: 1;
   letter-spacing: -0.01em;
-  animation: mf-loader-tab-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms both;
+  animation: mf-loader-tab-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms
+    backwards;
 }
 .mf-loader-tab::before,
 .mf-loader-tab::after {
@@ -696,7 +725,7 @@ body {
 
 @keyframes mf-loader-board-in {
   from {
-    transform: scale(0.97);
+    clip-path: inset(28px round 30px);
     opacity: 0;
   }
 }
@@ -742,6 +771,20 @@ body {
   .mf-loader * {
     animation-delay: 0s !important;
   }
+}
+
+/* Editor panels during the opening hand-off: held slightly offset and
+   transparent while the loader plays, then eased into place as it leaves. */
+html[data-intro] .mf-intro {
+  transition:
+    opacity 600ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--mf-intro-delay, 0ms);
+}
+html[data-intro="playing"] .mf-intro {
+  opacity: 0;
+  transform: translate3d(var(--mf-intro-x, 0), var(--mf-intro-y, 0), 0)
+    scale(var(--mf-intro-s, 1));
 }
 
 /* Anything you can click shows the hand cursor. In the base layer so a

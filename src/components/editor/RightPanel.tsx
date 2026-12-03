@@ -618,7 +618,10 @@ function ShadowSection() {
 export function RightPanel() {
   const device = useSelectedDevice();
   return (
-    <Panel label="Scene settings" className="w-[296px]">
+    <Panel
+      label="Scene settings"
+      className="mf-intro w-[296px] [--mf-intro-delay:40ms] [--mf-intro-x:18px]"
+    >
       <CanvasSection />
       <DeviceTabs />
       <ScreenshotSection device={device} />

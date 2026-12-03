@@ -298,7 +298,10 @@ function PresetsSection() {
 
 export function LeftPanel() {
   return (
-    <Panel label="Devices, layouts and presets" className="w-[264px]">
+    <Panel
+      label="Devices, layouts and presets"
+      className="mf-intro w-[264px] [--mf-intro-delay:40ms] [--mf-intro-x:-18px]"
+    >
       <DevicesSection />
       <LayoutsSection />
       <PresetsSection />

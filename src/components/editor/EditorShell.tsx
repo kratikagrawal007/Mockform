@@ -71,13 +71,13 @@ export function EditorShell() {
       />
       <WorkspaceSpotlight />
 
-      <div className="relative z-10">
+      <div className="mf-intro relative z-10 [--mf-intro-y:-10px]">
         <TopBar />
       </div>
 
       <div className="relative z-0 flex min-h-0 flex-1 gap-3 px-3 pb-3">
         <LeftPanel />
-        <main className="flex min-w-0 flex-1 flex-col items-center gap-2 py-2">
+        <main className="mf-intro flex min-w-0 flex-1 flex-col items-center gap-2 py-2 [--mf-intro-delay:90ms] [--mf-intro-s:0.985]">
           <ProgressRail current={step} />
           <div className="min-h-0 w-full flex-1 px-6 pb-6">
             <Stage />
