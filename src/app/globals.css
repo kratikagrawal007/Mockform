@@ -432,12 +432,309 @@ body {
   }
 }
 
+/* ---------- Opening screen ----------
+   A framed artboard: rulers on two edges, grid lines that draw in, three
+   phone outlines that sketch and fill, and a tab cut into the bottom edge
+   holding a rolling percentage. */
+:root {
+  --mf-loader-frame: #060607;
+  --mf-loader-board: #121215;
+  --mf-loader-line: rgb(255 255 255 / 0.075);
+  --mf-loader-ruler: rgb(255 255 255 / 0.32);
+  --mf-loader-ink: #f3f2ef;
+  --mf-loader-body: #1b1b20;
+}
+[data-theme="light"] {
+  --mf-loader-frame: #111111;
+  --mf-loader-board: #f4f2ee;
+  --mf-loader-line: rgb(20 18 14 / 0.08);
+  --mf-loader-ruler: rgb(20 18 14 / 0.38);
+  --mf-loader-ink: #16151a;
+  --mf-loader-body: #ffffff;
+}
+
+.mf-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  padding: 12px;
+  background: var(--mf-loader-frame);
+  pointer-events: none;
+  transition: opacity 600ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.mf-loader[data-phase="done"] {
+  opacity: 0;
+}
+
+.mf-loader-board {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--mf-loader-board);
+  color: var(--mf-loader-ink);
+  transform-origin: 50% 60%;
+  animation: mf-loader-board-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: transform 650ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.mf-loader[data-phase="done"] .mf-loader-board {
+  transform: scale(1.035);
+}
+
+/* Rulers: fine ticks every 1%, taller ones every 10%, with labels. */
+.mf-loader-ruler {
+  position: absolute;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--mf-loader-ruler);
+  animation: mf-loader-fade 600ms ease-out 150ms both;
+}
+.mf-loader-ruler span {
+  position: absolute;
+}
+.mf-loader-ruler-top {
+  top: 0;
+  left: 28px;
+  right: 18px;
+  height: 22px;
+  background:
+    linear-gradient(var(--mf-loader-ruler), var(--mf-loader-ruler)) 0 0 / 100% 0
+      no-repeat,
+    repeating-linear-gradient(
+        90deg,
+        var(--mf-loader-ruler) 0 1px,
+        transparent 1px 1%
+      )
+      0 0 / 100% 4px no-repeat,
+    repeating-linear-gradient(
+        90deg,
+        var(--mf-loader-ruler) 0 1px,
+        transparent 1px 10%
+      )
+      0 0 / 100% 8px no-repeat;
+}
+.mf-loader-ruler-top span {
+  top: 10px;
+  transform: translateX(3px);
+}
+.mf-loader-ruler-left {
+  top: 28px;
+  bottom: 56px;
+  left: 0;
+  width: 22px;
+  background:
+    repeating-linear-gradient(
+        180deg,
+        var(--mf-loader-ruler) 0 1px,
+        transparent 1px 2%
+      )
+      0 0 / 4px 100% no-repeat,
+    repeating-linear-gradient(
+        180deg,
+        var(--mf-loader-ruler) 0 1px,
+        transparent 1px 14%
+      )
+      0 0 / 8px 100% no-repeat;
+}
+.mf-loader-ruler-left span {
+  left: 10px;
+  transform: translateY(3px);
+}
+
+/* Grid lines grow from alternating ends, one after another. */
+.mf-loader-grid {
+  position: absolute;
+  inset: 28px 18px 0 28px;
+}
+.mf-loader-vline,
+.mf-loader-hline {
+  position: absolute;
+  background: var(--mf-loader-line);
+  animation-duration: 900ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  animation-fill-mode: both;
+}
+.mf-loader-vline {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  animation-name: mf-loader-grow-y;
+  transform-origin: top;
+}
+.mf-loader-vline[data-from="bottom"] {
+  transform-origin: bottom;
+}
+.mf-loader-hline {
+  left: 0;
+  right: 0;
+  height: 1px;
+  animation-name: mf-loader-grow-x;
+  transform-origin: left;
+}
+.mf-loader-hline[data-from="right"] {
+  transform-origin: right;
+}
+
+/* The phones, centred a little above the middle. */
+.mf-loader-stage {
+  position: absolute;
+  inset: 0 0 56px;
+  display: grid;
+  place-items: center;
+}
+.mf-loader-devices {
+  width: min(440px, 70vw);
+  height: auto;
+  overflow: visible;
+  transition:
+    transform 650ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 400ms ease-out;
+}
+.mf-loader[data-phase="done"] .mf-loader-devices {
+  transform: translateY(-14px) scale(0.97);
+  opacity: 0;
+}
+.mf-loader-phone {
+  animation: mf-loader-rise 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.mf-loader-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mf-loader-draw 1000ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.mf-loader-body {
+  fill: var(--mf-loader-body);
+}
+.mf-loader-island {
+  fill: currentColor;
+  fill-opacity: 0.85;
+}
+.mf-loader-fill {
+  animation: mf-loader-fade 500ms ease-out both;
+}
+
+/* The tab: the frame colour cut into the bottom edge, with concave
+   shoulders so it flows out of the frame. */
+.mf-loader-tab {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.45em;
+  height: 58px;
+  padding: 0 40px;
+  padding-top: 19px;
+  transform: translateX(-50%);
+  border-radius: 20px 20px 0 0;
+  background: var(--mf-loader-frame);
+  color: #f3f2ef;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 17px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  animation: mf-loader-tab-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms both;
+}
+.mf-loader-tab::before,
+.mf-loader-tab::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+}
+.mf-loader-tab::before {
+  right: 100%;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent 19.5px,
+    var(--mf-loader-frame) 20px
+  );
+}
+.mf-loader-tab::after {
+  left: 100%;
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent 19.5px,
+    var(--mf-loader-frame) 20px
+  );
+}
+.mf-loader-tab-label {
+  color: rgb(243 242 239 / 0.55);
+}
+
+/* Odometer digits: a 0-9 strip that slides behind a one-digit window. */
+.mf-roll {
+  display: inline-block;
+  width: 1ch;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1;
+  transition: width 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mf-roll[data-hidden] {
+  width: 0;
+}
+.mf-roll-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mf-roll-strip > span {
+  height: 1em;
+}
+
+@keyframes mf-loader-board-in {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+}
+@keyframes mf-loader-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes mf-loader-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes mf-loader-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes mf-loader-rise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+@keyframes mf-loader-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mf-loader-tab-in {
+  from {
+    transform: translate(-50%, 100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+  .mf-loader * {
+    animation-delay: 0s !important;
   }
 }
 

@@ -1,3 +1,4 @@
+import { LaunchLoader } from "@/components/LaunchLoader";
 import { EditorShell } from "@/components/editor/EditorShell";
 import { SmallScreenNotice } from "@/components/editor/SmallScreenNotice";
 
@@ -6,6 +7,7 @@ export default function Home() {
     <>
       <SmallScreenNotice />
       <EditorShell />
+      <LaunchLoader />
     </>
   );
 }
