@@ -57,6 +57,9 @@ export interface DeviceSpec {
   /** Side buttons as [side, start, length], start/length as fractions of body height. */
   buttons?: ["left" | "right", number, number][];
   homeButton?: boolean;
+  /** Foldable phones: "open" shows the crease down the inner screen,
+      "closed" shows the hinge spine along the left edge of the cover. */
+  fold?: "open" | "closed";
   base?: Rect;
   stand?: { neck: Rect; foot: Rect };
   chrome?: WindowChrome;
@@ -138,6 +141,7 @@ function handheld(o: {
   camera: Camera;
   colors: DeviceColor[];
   buttons?: DeviceSpec["buttons"];
+  fold?: DeviceSpec["fold"];
 }): DeviceSpec {
   const pad = o.buttons?.length ? 4 : 0;
   const body = {
@@ -165,6 +169,7 @@ function handheld(o: {
     camera: o.camera,
     ring: 5,
     buttons: o.buttons,
+    fold: o.fold,
   };
 }
 
@@ -394,6 +399,40 @@ export const DEVICES: readonly DeviceSpec[] = [
     camera: "notch",
     colors: POP_COLORS,
     buttons: PHONE_BUTTONS,
+  }),
+  // Passport-style foldable: a wide inner screen when open, a shorter,
+  // wider-than-usual cover screen when closed.
+  handheld({
+    id: "phone-fold-open",
+    name: "Phone Fold 7.8″ Open",
+    category: "phones",
+    screen: { width: 640, height: 466 },
+    native: { width: 2704, height: 1968 },
+    bezel: 12,
+    radius: 46,
+    camera: "none",
+    colors: PRO_COLORS,
+    buttons: [
+      ["right", 0.18, 0.1],
+      ["right", 0.32, 0.16],
+    ],
+    fold: "open",
+  }),
+  handheld({
+    id: "phone-fold-closed",
+    name: "Phone Fold 5.5″ Closed",
+    category: "phones",
+    screen: { width: 318, height: 466 },
+    native: { width: 1352, height: 1984 },
+    bezel: 12,
+    radius: 46,
+    camera: "punch",
+    colors: PRO_COLORS,
+    buttons: [
+      ["right", 0.18, 0.1],
+      ["right", 0.32, 0.16],
+    ],
+    fold: "closed",
   }),
   classic({
     id: "phone-classic-47",

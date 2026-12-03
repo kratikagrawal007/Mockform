@@ -606,6 +606,77 @@ function drawCamera(ctx: Ctx, spec: DeviceSpec, screen: Rect) {
 
 /* ---------- Styles ---------- */
 
+/**
+ * The hinge of a closed foldable, seen from the front: a rounded spine along
+ * the left edge, shaded as a cylinder, with the end caps marked near the top
+ * and bottom.
+ */
+function hingeSpine(ctx: Ctx, b: Rect, radius: Radii, color: DeviceColor) {
+  const w = 7;
+  const spine = { x: b.x, y: b.y, width: w, height: b.height };
+  ctx.save();
+  // Follow the body's rounded corners.
+  rr(ctx, b, radius);
+  ctx.clip();
+  ctx.fillStyle = horizontal(ctx, spine, [
+    [0, shade(color.body, -0.5)],
+    [0.35, shade(color.edge, 0.15)],
+    [0.7, color.body],
+    [1, shade(color.body, -0.35)],
+  ]);
+  ctx.fillRect(spine.x, spine.y, spine.width, spine.height);
+  for (const fy of [0.07, 0.93]) {
+    const y = b.y + b.height * fy;
+    ctx.fillStyle = rgba(shade(color.body, -0.6), 0.7);
+    ctx.fillRect(b.x, y, w, 1.6);
+    ctx.fillStyle = "rgba(255,255,255,0.2)";
+    ctx.fillRect(b.x, y + 1.6, w, 0.6);
+  }
+  ctx.restore();
+}
+
+/**
+ * An open foldable: a soft crease runs down the middle of the inner screen
+ * (a shallow dip that shades one side and catches light on the other), the
+ * frame shows a hinge seam at the top and bottom, and the selfie camera
+ * sits on the right half.
+ */
+function foldDetails(ctx: Ctx, spec: DeviceSpec, color: DeviceColor) {
+  const s = spec.screen;
+  const b = spec.body;
+  const cx = s.x + s.width / 2;
+
+  ctx.save();
+  rr(ctx, s, s.radius);
+  ctx.clip();
+  const half = 13;
+  const crease = { x: cx - half, y: s.y, width: half * 2, height: s.height };
+  ctx.fillStyle = horizontal(ctx, crease, [
+    [0, "rgba(0,0,0,0)"],
+    [0.36, "rgba(0,0,0,0.035)"],
+    [0.5, "rgba(0,0,0,0.065)"],
+    [0.58, "rgba(255,255,255,0.05)"],
+    [0.74, "rgba(255,255,255,0.015)"],
+    [1, "rgba(0,0,0,0)"],
+  ]);
+  ctx.fillRect(crease.x, crease.y, crease.width, crease.height);
+  ctx.restore();
+
+  // Hinge seams where the two halves of the frame meet.
+  for (const y of [b.y, b.y + b.height - 8]) {
+    ctx.fillStyle = rgba(shade(color.body, -0.6), 0.8);
+    ctx.fillRect(cx - 1, y, 2, 8);
+    ctx.fillStyle = "rgba(255,255,255,0.18)";
+    ctx.fillRect(cx + 1, y, 0.7, 8);
+  }
+
+  // Selfie camera, centred over the right half near the top.
+  const camX = s.x + s.width * 0.75;
+  const camY = s.y + s.height * 0.045;
+  dot(ctx, camX, camY, s.height * 0.018, "#000");
+  lens(ctx, camX, camY, s.height * 0.011);
+}
+
 function drawHandheld(
   ctx: Ctx,
   spec: DeviceSpec,
@@ -623,6 +694,7 @@ function drawHandheld(
     );
   }
   metalShell(ctx, b, b.radius, color);
+  if (spec.fold === "closed") hingeSpine(ctx, b, b.radius, color);
 
   const s = spec.screen;
   if (!color.face) {
@@ -679,6 +751,7 @@ function drawHandheld(
   }
   screenFn();
   drawCamera(ctx, spec, s);
+  if (spec.fold === "open") foldDetails(ctx, spec, color);
 
   if (spec.homeButton && color.face) {
     const bottom = b.y + b.height - (s.y + s.height);

@@ -278,7 +278,7 @@ async function browserHero(preset, path) {
         <img src="data:image/svg+xml;base64,${btoa(lockup)}" style="position:absolute;left:64px;top:58px;height:44px" alt="">
         <div style="position:absolute;left:64px;top:50%;transform:translateY(-46%);width:560px;display:flex;flex-direction:column;gap:22px">
           <h1 style="margin:0;font-size:54px;line-height:1.06;letter-spacing:-0.035em;font-weight:600">Device mockups from your screenshots.</h1>
-          <p style="margin:0;width:470px;font-size:21px;line-height:1.45;color:#a6a6ab;letter-spacing:-0.005em">25 devices, layouts, perspective and video export. Free, private, right in your browser.</p>
+          <p style="margin:0;width:470px;font-size:21px;line-height:1.45;color:#a6a6ab;letter-spacing:-0.005em">27 devices, layouts, perspective and video export. Free, private, right in your browser.</p>
         </div>
         <p style="position:absolute;left:64px;bottom:56px;margin:0;font-size:18px;color:#8c8c8c;letter-spacing:-0.01em">mockform.vercel.app</p>
         <img src="data:image/png;base64,${shot}" style="position:absolute;right:-96px;top:50%;height:560px;transform:translateY(-50%)" alt="">`;

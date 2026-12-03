@@ -9,4 +9,4 @@ export const SITE_URL = (
 export const SITE_NAME = "Mockform";
 export const SITE_TITLE = "Mockform — Device mockups from screenshots";
 export const SITE_DESCRIPTION =
-  "Turn screenshots and screen recordings into polished device mockups, right in your browser. 25 devices, layouts, perspective and video export. No uploads, no sign-up.";
+  "Turn screenshots and screen recordings into polished device mockups, right in your browser. 27 devices, layouts, perspective and video export. No uploads, no sign-up.";

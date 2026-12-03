@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { DEVICES, deviceGeometry, getDevice, getDeviceColor } from "./catalog";
 
 describe("device catalogue", () => {
-  it("has 25 built-in devices with unique ids", () => {
-    expect(DEVICES).toHaveLength(25);
+  it("has 27 built-in devices with unique ids", () => {
+    expect(DEVICES).toHaveLength(27);
     const ids = DEVICES.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
