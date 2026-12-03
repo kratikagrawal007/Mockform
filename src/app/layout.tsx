@@ -43,10 +43,11 @@ export const metadata: Metadata = {
     url: "/",
     images: [
       {
-        url: "/og.png",
+        url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "Mockform: a browser window mockup on a violet gradient",
+        type: "image/jpeg",
+        alt: "Mockform: device mockups from your screenshots, with three phones fanned out",
       },
     ],
   },
@@ -54,9 +55,18 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: ["/og.png"],
+    images: ["/og.jpg"],
   },
-  icons: { apple: "/apple-icon.png" },
+  // Listed explicitly: declaring any icon here turns off Next's automatic tags.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
