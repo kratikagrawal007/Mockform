@@ -407,13 +407,20 @@ function Swatch({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`aspect-square rounded-[10px] border border-black/10 bg-cover bg-center ring-offset-2 ring-offset-panel-solid transition-shadow ${
+      // The outline sits on the button, with a 2px gap of nothing to the tile,
+      // so no border colour is drawn over the gradient's edge.
+      className={`block aspect-square rounded-[12px] border-[1.5px] p-[2px] transition-colors duration-150 ${
         selected
-          ? "ring-2 ring-accent"
-          : "hover:ring-2 hover:ring-border-strong"
+          ? "border-accent"
+          : "border-transparent hover:border-border-strong"
       }`}
-      style={{ background }}
-    />
+    >
+      <span
+        aria-hidden
+        className="block size-full rounded-[8px] bg-cover bg-center shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]"
+        style={{ background }}
+      />
+    </button>
   );
 }
 
@@ -492,7 +499,7 @@ function BackgroundSection() {
             ))}
             <label
               title="Custom colour"
-              className="relative grid aspect-square cursor-pointer place-items-center rounded-[10px] border border-dashed border-border-strong text-muted hover:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
+              className="relative grid aspect-square cursor-pointer place-items-center rounded-[12px] border-[1.5px] border-dashed border-border-strong text-muted hover:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
             >
               <Plus className="size-4" aria-hidden />
               <input

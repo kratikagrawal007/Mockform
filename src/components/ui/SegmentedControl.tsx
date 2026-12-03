@@ -71,7 +71,7 @@ export function SegmentedControl<T extends string>({
             title={opt.title}
             onClick={() => onChange(opt.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className={`mf-caps flex items-center justify-center gap-1.5 rounded-[9px] px-2 py-[7px] whitespace-nowrap transition-colors duration-150 ${
+            className={`mf-caps flex items-center justify-center gap-1.5 rounded-[9px] px-1.5 py-[7px] whitespace-nowrap transition-colors duration-150 ${
               grid ? "min-w-0 truncate" : "flex-auto"
             } ${
               selected
