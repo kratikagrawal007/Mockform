@@ -330,7 +330,9 @@ export function Stage() {
       : "move"
     : cropping
       ? "grab"
-      : "default";
+      : hoverKey
+        ? "move" // a device under the pointer can be picked up and dragged
+        : "default";
 
   return (
     <div ref={boxRef} className="grid h-full w-full place-items-center">

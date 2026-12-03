@@ -440,3 +440,30 @@ body {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Anything you can click shows the hand cursor. In the base layer so a
+   component's own cursor class (scrub sliders, text fields, the canvas)
+   still wins. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="radio"]:not(:disabled),
+  [role="switch"]:not(:disabled),
+  [role="tab"]:not(:disabled),
+  [role="menuitem"],
+  select:not(:disabled),
+  summary,
+  label:has(> input[type="color"]),
+  label:has(> input[type="checkbox"]),
+  input[type="file"],
+  input[type="color"],
+  input[type="range"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role="radio"]:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}
