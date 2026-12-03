@@ -1,4 +1,5 @@
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -17,7 +18,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Vercel sets this during its builds; local runs and CI leave analytics out.
+// Vercel sets this during its builds; local runs and CI leave analytics and
+// speed measurements out.
 const onVercel = Boolean(process.env.NEXT_PUBLIC_VERCEL_ENV);
 
 export const metadata: Metadata = {
@@ -92,8 +94,10 @@ export default function RootLayout({
       {/* Browser extensions often add attributes to <body>; don't let that trip hydration. */}
       <body className="h-full overflow-hidden" suppressHydrationWarning>
         {children}
-        {/* Anonymous, cookie-free visit counts. Only on Vercel, which serves the script. */}
+        {/* Anonymous, cookie-free visit counts and page-speed measurements.
+            Only on Vercel, which serves both scripts. */}
         {onVercel && <Analytics />}
+        {onVercel && <SpeedInsights />}
       </body>
     </html>
   );

@@ -58,6 +58,17 @@ export default function PrivacyPage() {
             </p>
           </section>
           <section>
+            <h2>Page speed</h2>
+            <p>
+              Mockform also uses Vercel Speed Insights to see how quickly pages
+              load and respond on real devices. It measures timings such as how
+              long the page takes to appear and react to a click, along with the
+              page, your country, and your device type. Like the visit counts,
+              it sets no cookies, doesn&rsquo;t identify you, and never sees
+              your screenshots, videos or exports.
+            </p>
+          </section>
+          <section>
             <h2>Hosting</h2>
             <p>
               Like any website, the server that delivers Mockform&rsquo;s files
