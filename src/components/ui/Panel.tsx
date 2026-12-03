@@ -15,7 +15,7 @@ export function Panel({
   return (
     <aside
       aria-label={label}
-      className={`mf-glass flex flex-col overflow-y-auto rounded-[var(--radius-panel)] ${className}`}
+      className={`mf-thin-scroll flex flex-col gap-2 overflow-y-auto rounded-[var(--radius-panel)] ${className}`}
     >
       {children}
     </aside>
@@ -37,19 +37,19 @@ export function PanelSection({
   const bodyId = useId();
 
   return (
-    <section className="border-b border-hairline px-3 py-3 last:border-b-0">
+    <section className="mf-glass shrink-0 rounded-[var(--radius-panel)] px-3 py-3">
       <div className="flex items-center justify-between">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen((o) => !o)}
-          className="-mx-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-ui font-semibold tracking-[-0.01em] text-ink"
+          className={`group -mx-1 flex items-center gap-1 ${action ? "" : "flex-1 justify-between"} rounded-md px-1 py-0.5 text-[14px] font-semibold tracking-[-0.015em] text-ink`}
         >
           {title}
           <ChevronDown
             aria-hidden
-            className={`size-3.5 text-faint transition-transform duration-200 ${open ? "" : "-rotate-90"}`}
+            className={`size-4 text-faint transition-[transform,color] duration-200 group-hover:text-ink ${open ? "" : "-rotate-90"}`}
           />
         </button>
         {action}

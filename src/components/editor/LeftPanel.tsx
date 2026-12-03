@@ -203,7 +203,7 @@ function LayoutsSection() {
               className={`flex flex-col items-center gap-1 rounded-[10px] border px-1 pt-1.5 pb-1 transition-colors duration-150 ${
                 selected
                   ? "border-accent bg-accent-soft text-accent-ink"
-                  : "border-hairline text-muted hover:bg-hover hover:text-ink"
+                  : "mf-row border-transparent text-muted hover:text-ink"
               }`}
             >
               <LayoutIcon layout={l} />

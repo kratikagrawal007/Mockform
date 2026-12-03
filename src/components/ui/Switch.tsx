@@ -15,9 +15,11 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="mf-well flex h-9 w-full items-center justify-between rounded-[var(--radius-control)] px-3 text-label text-muted"
+      className="mf-row group flex h-9 w-full items-center justify-between rounded-[var(--radius-control)] px-3 text-muted"
     >
-      {label}
+      <span className="mf-caps transition-colors duration-150 group-hover:text-ink">
+        {label}
+      </span>
       <span
         aria-hidden
         className={`relative block h-[18px] w-8 shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-accent" : "bg-border-strong"}`}

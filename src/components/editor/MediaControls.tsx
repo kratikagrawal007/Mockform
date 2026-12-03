@@ -95,7 +95,7 @@ export function PerspectiveSection({ device }: { device: DeviceInstance }) {
               className={`flex flex-col items-center gap-0.5 rounded-[10px] border px-1 py-1.5 transition-colors duration-150 disabled:opacity-35 ${
                 selected
                   ? "border-accent bg-accent-soft text-accent-ink"
-                  : "border-hairline text-muted hover:bg-hover hover:text-ink"
+                  : "mf-row border-transparent text-muted hover:text-ink"
               }`}
             >
               <AngleIcon id={p.id} />
@@ -144,7 +144,7 @@ export function VideoSection() {
 
   return (
     <PanelSection title="Video">
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <div className="flex items-center gap-2">
           <button
             type="button"

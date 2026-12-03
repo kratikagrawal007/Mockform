@@ -80,8 +80,8 @@ function DimensionInput({
   onCommit: (v: number) => void;
 }) {
   return (
-    <label className="flex flex-1 items-center gap-2 rounded-[var(--radius-control)] bg-raised px-2.5 py-1.5">
-      <span className="text-label text-faint">{label}</span>
+    <label className="mf-row flex h-9 flex-1 items-center gap-2 rounded-[var(--radius-control)] px-3">
+      <span className="mf-caps text-muted">{label}</span>
       <input
         key={value}
         type="number"
@@ -93,7 +93,7 @@ function DimensionInput({
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
         }}
-        className="w-full min-w-0 bg-transparent text-right font-mono text-label text-ink tabular-nums outline-none"
+        className="w-full min-w-0 bg-transparent text-right font-mono text-[11px] text-ink tabular-nums outline-none"
       />
     </label>
   );
@@ -163,7 +163,7 @@ function DeviceTabs() {
   const select = useUI((s) => s.select);
   if (devices.length < 2) return null;
   return (
-    <div className="border-b border-hairline px-3 py-3">
+    <div className="mf-glass shrink-0 rounded-[var(--radius-panel)] p-2">
       <SegmentedControl
         label="Device to edit"
         value={selected.key}
@@ -190,8 +190,8 @@ function ScreenshotSection({ device }: { device: DeviceInstance }) {
   return (
     <PanelSection title="Screenshot">
       {shot ? (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2.5 rounded-[var(--radius-control)] bg-raised p-2">
+        <div className="space-y-1.5">
+          <div className="mf-row flex items-center gap-2.5 rounded-[var(--radius-control)] p-2">
             <MediaThumb
               asset={shot}
               className="h-11 w-11 shrink-0 rounded-md object-cover object-top"
@@ -200,7 +200,7 @@ function ScreenshotSection({ device }: { device: DeviceInstance }) {
               <p className="truncate text-label font-medium" title={shot.name}>
                 {shot.name}
               </p>
-              <p className="font-mono text-label text-faint tabular-nums">
+              <p className="font-mono text-[10px] text-faint tabular-nums">
                 {shot.width} × {shot.height}
                 {shot.media === "video" &&
                   ` · ${formatTime(shot.duration ?? 0)}`}
@@ -225,15 +225,15 @@ function ScreenshotSection({ device }: { device: DeviceInstance }) {
               <X className="size-3.5" aria-hidden />
             </button>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-1.5">
             <button
               type="button"
               aria-pressed={cropping}
               onClick={() => setCropping(!cropping)}
-              className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border text-label font-medium ${
+              className={`mf-caps flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] ${
                 cropping
-                  ? "mf-accent-gloss border-transparent text-on-accent"
-                  : "border-hairline bg-raised hover:bg-hover"
+                  ? "mf-accent-gloss text-on-accent"
+                  : "mf-row text-muted hover:text-ink"
               }`}
             >
               <Crop className="size-3.5" aria-hidden />
@@ -247,7 +247,7 @@ function ScreenshotSection({ device }: { device: DeviceInstance }) {
                 device.crop.panX === 0 &&
                 device.crop.panY === -1
               }
-              className="h-9 rounded-[var(--radius-control)] border border-hairline bg-raised px-3 text-label font-medium hover:bg-hover disabled:opacity-40"
+              className="mf-row mf-caps h-9 rounded-[var(--radius-control)] px-3 text-muted hover:text-ink disabled:opacity-40"
             >
               Reset
             </button>
@@ -268,7 +268,7 @@ function ScreenshotSection({ device }: { device: DeviceInstance }) {
           <button
             type="button"
             onClick={() => openPicker("screenshot")}
-            className="flex h-9 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-raised text-ui font-medium hover:bg-hover"
+            className="mf-row flex h-10 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] text-ui font-medium"
           >
             <ImagePlus className="size-4" aria-hidden />
             Add screenshot
@@ -299,13 +299,28 @@ function MockupSection({ device }: { device: DeviceInstance }) {
 
   return (
     <PanelSection title="Mockup">
-      <div className="space-y-2">
-        <label className="relative block">
+      <div className="space-y-1.5">
+        <label className="mf-row group relative flex h-12 items-center gap-3 rounded-[var(--radius-control)] pr-2 pl-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
           <span className="sr-only">Device</span>
+          <span className="min-w-0 flex-1" aria-hidden>
+            <span className="block truncate text-ui font-medium text-ink">
+              {spec.name}
+            </span>
+            <span className="block font-mono text-[10px] text-faint tabular-nums">
+              {spec.nativeScreen.width} × {spec.nativeScreen.height} px
+            </span>
+          </span>
+          <span
+            aria-hidden
+            className="mf-caps flex h-7 items-center gap-1 rounded-[8px] px-2.5 text-muted shadow-[inset_0_0_0_1px_var(--mf-row-divider)] transition-colors group-hover:text-ink"
+          >
+            Change
+            <ChevronDown className="size-3" />
+          </span>
           <select
             value={device.deviceId}
             onChange={(e) => selectDevice(e.currentTarget.value)}
-            className="h-9 w-full appearance-none rounded-[var(--radius-control)] border border-hairline bg-raised pr-8 pl-3 text-ui font-medium text-ink"
+            className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0"
           >
             {groups.map(({ cat, items }) => (
               <optgroup key={cat} label={CATEGORY_LABELS[cat]}>
@@ -317,19 +332,21 @@ function MockupSection({ device }: { device: DeviceInstance }) {
               </optgroup>
             ))}
           </select>
-          <ChevronDown
-            aria-hidden
-            className="pointer-events-none absolute top-2.5 right-2.5 size-4 text-faint"
-          />
         </label>
 
         {spec.colors.length > 1 && (
           <div
             role="radiogroup"
             aria-label="Device colour"
-            className="flex items-center gap-2 px-1 py-1"
+            className="mf-row flex h-11 items-center gap-2 rounded-[var(--radius-control)] pr-2 pl-3"
           >
-            <span className="mr-auto text-label text-muted">Colour</span>
+            <span className="mf-caps mr-auto text-muted">Colour</span>
+            <span
+              className="mf-caps max-w-[84px] truncate text-faint"
+              aria-hidden
+            >
+              {spec.colors.find((c) => c.id === device.colorId)?.name}
+            </span>
             {spec.colors.map((c) => {
               const selected = c.id === device.colorId;
               return (
@@ -341,7 +358,7 @@ function MockupSection({ device }: { device: DeviceInstance }) {
                   aria-label={c.name}
                   title={c.name}
                   onClick={() => set({ colorId: c.id })}
-                  className={`size-6 rounded-full border border-black/20 ring-offset-2 ring-offset-panel-solid transition-shadow ${
+                  className={`size-[22px] rounded-full border border-black/20 ring-offset-2 ring-offset-panel-solid transition-shadow ${
                     selected
                       ? "ring-2 ring-accent"
                       : "hover:ring-2 hover:ring-border-strong"
@@ -538,7 +555,7 @@ function BackgroundSection() {
         )}
         {(bg.kind === "image" || bg.kind === "video") &&
           (bgImage ? (
-            <div className="flex items-center gap-2.5 rounded-[var(--radius-control)] bg-raised p-2">
+            <div className="mf-row flex items-center gap-2.5 rounded-[var(--radius-control)] p-2">
               <MediaThumb
                 asset={bgImage}
                 className="h-11 w-14 shrink-0 rounded-md object-cover"
@@ -559,7 +576,7 @@ function BackgroundSection() {
             <button
               type="button"
               onClick={() => openPicker("background")}
-              className="flex h-9 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-raised text-ui font-medium hover:bg-hover"
+              className="mf-row flex h-10 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] text-ui font-medium"
             >
               <ImagePlus className="size-4" aria-hidden />
               Choose background {bg.kind}

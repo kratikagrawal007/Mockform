@@ -53,7 +53,7 @@ test("imports a screenshot and advances the guide", async ({ page }) => {
 
   const panel = page.getByRole("complementary", { name: "Scene settings" });
   await expect(panel.getByText("home-screen.png")).toBeVisible();
-  await expect(panel.getByText("1206 × 2622")).toBeVisible();
+  await expect(panel.getByText("1206 × 2622", { exact: true })).toBeVisible();
   await expect(page.getByTestId("drop-prompt")).toBeHidden();
   await expect(page.locator('[aria-current="step"]')).toContainText(
     "Pick a device",
